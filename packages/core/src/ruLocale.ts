@@ -207,6 +207,9 @@ interface CompiledMatcher {
   re: RegExp;
   en: string;
   negate: boolean;
+  /** Число # в RU-шаблоне. 2 = RU «от # до #» (диапазон) — значение заполняет
+   *  ОДИН EN-плейсхолдер («Gain # of… with Spells»): первое, непустое. */
+  hashCount: number;
 }
 
 let modCache: { meta: RuModsData['_meta']; matchers: CompiledMatcher[] } | null = null;
@@ -246,6 +249,7 @@ function loadMods(): { meta: RuModsData['_meta']; matchers: CompiledMatcher[] } 
       re: new RegExp(compileRuMatcher(m.ru), 'i'),
       en: m.en,
       negate: m.negate === true,
+      hashCount: (m.en.match(/#/g) ?? []).length,
     }));
     modCache = { meta: raw._meta, matchers };
     return modCache;
@@ -272,11 +276,20 @@ function loadClasses(): { meta: RuClassesData['_meta']; map: Map<string, string>
 
 const HAS_CYRILLIC = /[а-яё]/i;
 
-/** Подставить числа матча в EN-шаблон ("#% to Fire Resistance" → "+28% to Fire Resistance"). */
-function fillEnTemplate(en: string, m: RegExpExecArray, negate: boolean): string {
+/**
+ * Подставить числа матча в EN-шаблон ("#% to Fire Resistance" → "+28% to Fire Resistance").
+ * hashCount (число '#' в EN-шаблоне) нужен для RU-диапазонов «от N до M»:
+ * NUM даёт на каждый RU-плейсхолдер по захвату (со скобкой-дублем), а в EN
+ * один плейсхолдер — берём первое число каждого диапазона.
+ */
+function fillEnTemplate(en: string, m: RegExpExecArray, negate: boolean, hashCount: number): string {
   let i = 1;
+  let slot = 0;
   let out = en.replace(/#/g, () => {
-    const raw = m[i++];
+    let raw = m[i++];
+    // «от # до #» (RU 2 плейсхолдера) → EN 1 плейсхолдер: после первого слота
+    // пропускаем захват верхней границы диапазона.
+    if (hashCount === 2 && slot++ === 0) i++;
     if (raw == null) return '#';
     let v = raw;
     if (negate && !/^[+-]/.test(v)) v = '-' + v;
@@ -299,13 +312,13 @@ export function translateRuModLine(line: string): string | null {
   const matchers = loadMods().matchers;
   for (const m of matchers) {
     const hit = m.re.exec(trimmed);
-    if (hit) return fillEnTemplate(m.en, hit, m.negate);
+    if (hit) return fillEnTemplate(m.en, hit, m.negate, m.hashCount);
   }
   const stripped = trimmed.replace(/\s*\([^()]*\)\s*$/, '');
   if (stripped && stripped !== trimmed) {
     for (const m of matchers) {
       const hit = m.re.exec(stripped);
-      if (hit) return fillEnTemplate(m.en, hit, m.negate);
+      if (hit) return fillEnTemplate(m.en, hit, m.negate, m.hashCount);
     }
   }
   return null;

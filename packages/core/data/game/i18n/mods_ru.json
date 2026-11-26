@@ -7468,6 +7468,10 @@
    "en": "Gain #% of Damage as Extra Cold Damage"
   },
   {
+   "ru": "Наносит #% урона чарами в виде дополнительного урона от холода",
+   "en": "Gain #% of Damage as Extra Cold Damage with Spells"
+  },
+  {
    "ru": "Наносит #% от урона в виде дополнительного урона от каждой стихии",
    "en": "Gain #% of Damage as Extra Damage of all Elements"
   },
@@ -7476,8 +7480,16 @@
    "en": "Gain #% of Damage as Extra Fire Damage"
   },
   {
+   "ru": "Наносит #% урона чарами в виде дополнительного урона от огня",
+   "en": "Gain #% of Damage as Extra Fire Damage with Spells"
+  },
+  {
    "ru": "Наносит #% урона в виде дополнительного урона от молнии",
    "en": "Gain #% of Damage as Extra Lightning Damage"
+  },
+  {
+   "ru": "Наносит #% урона чарами в виде дополнительного урона от молнии",
+   "en": "Gain #% of Damage as Extra Lightning Damage with Spells"
   },
   {
    "ru": "Наносит #% урона в виде дополнительного физического урона",
@@ -10384,6 +10396,14 @@
    "ru": "Зарок, Вечный получает на #% меньше урона",
    "en": "Zarokh, the Temporal takes #% more Damage",
    "negate": true
+  },
+  {
+   "ru": "#% увеличение эффективности расхода маны чарами",
+   "en": "#% increased Mana Cost Efficiency of Spells"
+  },
+  {
+   "ru": "#% увеличение эффективности расхода маны заклинаниями",
+   "en": "#% increased Mana Cost Efficiency of Spells"
   }
  ]
 }

@@ -107,6 +107,22 @@ describe('ruLocale: RU mod-patterns (§5)', () => {
     );
   });
 
+  // №763и R2: RU-клиент выдаёт варианты со «чарами», не покрытые донором
+  // ExE2. «with Spells» extra-elem — три строки, реф = тексты trade-каталога
+  // (stat_1321054058/825116955/323800555), проверено async-каталожным
+  // матчером (ru→en→stat-id, 2026-11-26).
+  it('RU extra-elem «урона чарами» (with Spells) → EN-канон каталога (R2)', () => {
+    expect(translateRuModLine('Наносит 10(8-12)% урона чарами в виде дополнительного урона от огня')).toBe(
+      'Gain 10% of Damage as Extra Fire Damage with Spells',
+    );
+    expect(translateRuModLine('Наносит 10% урона чарами в виде дополнительного урона от холода')).toBe(
+      'Gain 10% of Damage as Extra Cold Damage with Spells',
+    );
+    expect(translateRuModLine('Наносит 10(8-12)% урона чарами в виде дополнительного урона от молнии')).toBe(
+      'Gain 10% of Damage as Extra Lightning Damage with Spells',
+    );
+  });
+
   it('EN-строки и неизвестный RU-текст → null (не identity)', () => {
     expect(translateRuModLine('+45 to maximum Life')).toBeNull();
     expect(translateRuModLine('')).toBeNull();
