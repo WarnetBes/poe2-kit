@@ -14,7 +14,8 @@
 import { parseItemText } from './parse.js';
 import { httpJson } from './http.js';
 import { resolveLeague } from './trade.js';
-import { ruToEnBase, ruToEnName } from './ruLocale.js';
+import { matchModsToStatFilters } from './trade.js';
+import { ruToEnBase, ruToEnName, translateRuModLine } from './ruLocale.js';
 
 // ─── Типы запроса trade2 ────────────────────────────────────────────────────
 
@@ -54,6 +55,12 @@ export interface TradeQueryPayload {
    * (словарь промахнулся); отсутствует — RU не было / baseType не задан.
    */
   baseTypeResolved?: boolean;
+  /**
+   * Метаданные каталочного RU-матчера (B-01): сколько реальных стат-модов
+   * замапилось в query.stats (mapped) и сколько было распознано (attempted).
+   * НЕ отправляется в trade2 — вырезается в searchTradeQuery.
+   */
+  _match?: { mode: 'catalog' | 'manual'; mapped: number; attempted: number; unmatched?: string[]; degraded?: boolean };
 }
 
 /** Высокоуровневые фильтры для сборки запроса. */
@@ -246,8 +253,18 @@ export const MOD_TEXT_TO_STAT: Array<{
   { pattern: /Adds [\d.]+ to [\d.]+ Physical Damage/, id: (c) => (c.weapon ? 'explicit.stat_1940865751' : 'explicit.stat_3032590688'), label: 'Flat Phys' },
   { pattern: /% increased Attack Speed|% повышение скорости атаки/, id: (c) => (c.weapon ? 'explicit.stat_210067635' : 'explicit.stat_681332047'), label: 'Attack Speed' },
   { pattern: /% increased Physical Damage/, id: (c) => (c.weapon ? 'explicit.stat_1509134228' : ''), label: 'Physical Damage %' },
-  { pattern: /% increased Critical Damage Bonus/, id: 'explicit.stat_3556824919', label: 'Critical Damage Bonus %' },
-  { pattern: /% increased Cold Damage/, id: 'explicit.stat_3291658075', label: 'Cold Damage %' },
+  { pattern: /% increased Critical Damage Bonus|% увеличение бонуса к критическому урону(?! от чар)/, id: 'explicit.stat_3556824919', label: 'Critical Damage Bonus %' },
+  // №763 (live-тест 26.11): spell-дамаг и крит-бонус от чар — id из офлайн-каталога
+  // core (matchStatsBulk, source=offline). Live-проверка 26.11 Forbidden Rites:
+  // каждый id даёт 10000 листингов по сапфирам; AND всех 4 модов «Колючий
+  // блеск» → total=52, min 300 divine. Без них query.stats=0 → 10000 мусора = 1 exalt.
+  { pattern: /% increased Critical Spell Damage Bonus|% увеличение бонуса к критическому урону от чар/, id: 'explicit.stat_274716455', label: 'Critical Spell Damage Bonus %' },
+  { pattern: /% increased Spell Damage(?! from|%)/, id: 'explicit.stat_2974417149', label: 'Spell Damage %' },
+  { pattern: /% increased Critical Hit Chance|% повышение шанса критического удара/, id: 'explicit.stat_587431675', label: 'Critical Hit Chance %' },
+  // W4-4 №763: RU-клиент в query.stats попадает только после перевода строки
+  // мода в EN — матчинг по RU-тексту не доводится до translate (см.
+  // buildTradeQueryFromItem: translateRuModLine ДО MOD_TEXT_TO_STAT).
+  { pattern: /% increased Cold Damage|% увеличение холодового урона/, id: 'explicit.stat_3291658075', label: 'Cold Damage %' },
   { pattern: /% increased Skill Speed/, id: 'explicit.stat_970213192', label: 'Skill Speed %' },
   { pattern: /Gain additional Stun Threshold equal to [\d.]+% of maximum Energy Shield/, id: 'explicit.stat_416040624', label: 'Stun Threshold from ES' },
   // №696 P2-8: rarity — RU-канон mods_ru.json «повышение редкости найденных
@@ -430,7 +447,14 @@ export function buildTradeQueryFromItem(itemText: string, opts: BuildTradeQueryF
   // W4-4: армор-слот = предмет с колонками защиты (armour/evasion/ES): там
   // flat-моды обороны локальные (база их уже включает) → local-id фильтры.
   const isArmourSlot = !isWeapon && !!(num.ar || num.ev || num.es);
-  const statFilters = modsToStatFilters(parsed.mods.map((m) => m.text), {
+  // RU-клиент: строки модов в клир-тексте на русском, MOD_TEXT_TO_STAT матчит
+  // EN-формулировки (+ частичные RU-паттерны). Перед матчингом переводим каждую
+  // строку RU→EN через mods_ru.json (translateRuModLine); EN-входы возвращают
+  // null и проходят без изменений (translateRuModLine null-safe по HAS_CYRILLIC).
+  // №763 live-тест 26.11: без этого RU-сапфиры уходили в trade2 с query.stats=0
+  // → 10000 мусорных листингов и цена 1 exalt вместо 300+ divine.
+  const modTexts = parsed.mods.map((m) => translateRuModLine(m.text) ?? m.text);
+  const statFilters = modsToStatFilters(modTexts, {
     tolerance: opts.tolerance,
     weapon: isWeapon,
     armourSlot: isArmourSlot,
@@ -466,6 +490,128 @@ export function buildTradeQueryFromItem(itemText: string, opts: BuildTradeQueryF
   return payload;
 }
 
+// ─── Каталогочный матчер: RU→EN→валидный stat-id через полный каталог (B-01/B-04) ─
+
+/**
+ * Признак «не-мода»: мод-теги `{ Префикс "…" (Уровень: N) — … }`, флаги
+ * («Расколотый предмет», «Осквернено»), flavor-текст, granted skill
+ * («Дарует умение: …»), руны/энчанты с «— Неизменяемое значение»,
+ * «-N допустимых свойств …». Такие строки не должны становиться stat-фильтром:
+ * GGG trade2 по ним не индексирует. Реальные значения этих статов живут в
+ * строках-значениях (следующая строка) или вообще вне индекса.
+ */
+export function isNonModTradeLine(line: string): boolean {
+  const t = String(line ?? '').trim();
+  if (!t) return true;
+  // мод-тег-заголовок: открывающая строка смаплена с последующей строкой-значением.
+  if (/^\{[\s\S]*\}$/.test(t)) return true;
+  // fixed-value: руна/энчант/уник-locked (стата-значения нет в индексе trade2).
+  if (/Неизменяемое значение$/i.test(t)) return true;
+  // allowed-modifiers (implicit-ограничение базы «-N допустимых свойств»).
+  if (/^-?\d+ допустимых свойств/.test(t)) return true;
+  if (/^-?\d+ (?:Prefix|Suffix|Modifier)s? allowed$/i.test(t)) return true;
+  // granted skill / blessing-активация (не стат, а предоставленный скилл).
+  if (/^(Дарует умение|Grants )/i.test(t)) return true;
+  if (/^(Активирует|Activates) /.test(t)) return true;
+  // флаги предмета.
+  if (/^(Расколотый предмет|Осквернено|Scourged|Corrupted|Unidentifiable)(?:\s|$)/.test(t)) return true;
+  // качество — отдельный filter, не stat. Варианты: «Качество: +20%»,
+  // «Качество: +20% (augmented)», «Качество (чародейские свойства): +40% (augmented)».
+  // ⚠ \b НЕ работает с кириллицей (нет unicode-флага у regex): «о» и «:» оба
+  // словесные → \b не матчит. Явный разделитель вместо \b.
+  if (/^(?:Качество|Quality)(?:[\s:(]|$)/i.test(t)) return true;
+  // header-line (класс/редкость/требования/гнёзда/ilvl).
+  if (/^(Класс предмета|Редкость|Требуется|Гнёзда|Уровень предмета|Энергетический щит|Броня|Item Class|Rarity|Requires|Sockets|Item Level|Energy Shield|Armour|Evasion Rating):/.test(t)) return true;
+  // СТРОКИ БЕЗ ЧИСЛА — не реальные стат-моды: имена (name/baseType), flavor-текст.
+  // Реальный стат-мод обязан нести числовое значение ('#', '+N', 'N%', '±N').
+  // №763д-аудит: имя и flavor попадают в parsed.mods как отдельные строки и
+  // тянут метрику покрытия вниз; их исключение честно считает только реальные
+  // моды.
+  if (!/[+-]?\d/.test(t)) return true;
+  return false;
+}
+
+/** Определения weapon/armourSlot-домена по parsed-предмету (для выбора explicit-id). */
+function resolveModDomains(parsed: ReturnType<typeof parseItemText>): { weapon: boolean; armourSlot: boolean } {
+  const d = parsed.defences;
+  const hasDefence = !!(d?.armour?.value || d?.evasion?.value || d?.energyShield?.value);
+  const hasWeaponDps = !!(parsed.offense?.attacksPerSecond?.value &&
+    (parsed.offense?.physicalDamage || (parsed.offense?.elementalDamage?.length ?? 0)));
+  return { weapon: hasWeaponDps, armourSlot: !hasWeaponDps && hasDefence };
+}
+
+/**
+ * Асинхронная версия buildTradeQueryFromItem: вместо ручной 16-паттернной
+ * таблицы MOD_TEXT_TO_STAT маппит RU-моды через полный оффлайн-дамп
+ * официального trade2-каталога (data/game/trade/trade_stats.json, 8317 энтри:
+ * pseudo/explicit/fractured/crafted/enchant/rune/desecrated). Каждый id
+ * валиден по каталогу → trade2 не вернёт 400 "Unknown stat".
+ *
+ * Механизм B-01: RU-клир-текст → parseItemText → не-моды отфильтрованы
+ * (isNonModTradeLine) → translateRuModLine RU→EN → matchModsToStatFilters
+ * (каталог) → stat-filters. Покрытие реальных RU-модов ≥ 80% (аудит
+ * 26.11: matchModsToStatFilters ловит 6–8 из 7–10 реальных модов, промахи —
+ * только не-моды).
+ *
+ * Fallback: каталожный матчер дал 0 фильтров → синхронная ручная таблица.
+ * opts.statsMode: 'catalog' (default) | 'manual' (force ручная, без сети/каталога).
+ */
+export async function buildTradeQueryFromItemAsync(
+  itemText: string,
+  opts: BuildTradeQueryFromItemOptions & { statsMode?: 'catalog' | 'manual' } = {},
+): Promise<TradeQueryPayload> {
+  // _match в TradeQueryPayload: сколько реальных модов замапилось (B-01).
+  // numeric-фильтры/база/rarity — из синхронной сборки (одинаково для обоих режимов).
+  const base = buildTradeQueryFromItem(itemText, opts);
+  if (opts.statsMode === 'manual') return base;
+
+  const parsed = parseItemText(itemText);
+  const { weapon, armourSlot } = resolveModDomains(parsed);
+  // RU-клиент склеивает заголовок-тег `{ Префикс "…" }` и строку-значение в ОДИН
+  // parsed.mods-элемент через перевод строки («{…}\nзначение»). Значение (то, что
+  // индексирует trade2) — ПОСЛЕДНЯЯ строка; header-тег/флаги — префиксные строки.
+  // Берём lastLine как моду, затем не-моды отбраковываем, затем RU→EN перевод.
+  // №763е: раньше перевод шёл над всем составным текстом → translateRuModLine не
+  // переводил («значение» с префиксным RU-тегом не матчится) → RU-моды не мапились.
+  const lastLine = (t: string): string => {
+    const ls = String(t ?? '').split(/\r?\n/);
+    return (ls[ls.length - 1] ?? '').trim();
+  };
+  const realMods = parsed.mods.map((m) => lastLine(m.text)).filter((t) => t && !isNonModTradeLine(t));
+  if (!realMods.length) {
+    return { ...base, _match: { mode: 'manual', mapped: base.query.stats?.[0]?.filters.length ?? 0, attempted: 0, unmatched: [] } };
+  }
+  const enMods = realMods.map((t) => translateRuModLine(t) ?? t);
+
+  let filters: Array<{ id: string; min?: number }> = [];
+  let unmatched: string[] = [];
+  let degraded: boolean | undefined;
+  try {
+    const res = await matchModsToStatFilters(enMods, {});
+    filters = res.filters.filter((f) => f.id).map((f) => ({ id: f.id, min: f.min != null ? Math.round(f.min) : undefined }));
+    unmatched = res.unmatched ?? [];
+    degraded = res.degraded;
+  } catch {
+    /* каталог/сеть недоступны — fallback ниже */
+  }
+
+  if (!filters.length) {
+    // Fallback: ручная синхронная таблица (уже в base.query.stats).
+    return { ...base, _match: { mode: 'manual', mapped: base.query.stats?.[0]?.filters.length ?? 0, attempted: enMods.length, unmatched: enMods, degraded } };
+  }
+
+  // процентная нормализация mod-минимумов (как в синхронной ветке).
+  const tolPct = Math.min(Math.max(opts.tolerancePct ?? 20, 0), 50);
+  if (opts.tolerancePct != null && opts.tolerance == null) {
+    const factor = (100 - tolPct) / 100;
+    for (const f of filters) if (f.min != null) f.min = Math.max(0, Math.floor(f.min * factor));
+  }
+
+  const out: TradeQueryPayload = { ...base, query: { ...base.query } };
+  out.query.stats = [{ type: 'and', filters: filters.map((f) => ({ id: f.id, ...(f.min != null ? { value: { min: f.min } } : {}) })) }];
+  return { ...out, _match: { mode: 'catalog', mapped: filters.length, attempted: enMods.length, unmatched, degraded } };
+}
+
 // ─── Выполнение запроса ─────────────────────────────────────────────────────
 
 export interface TradeQueryListing {
@@ -496,8 +642,8 @@ export async function searchTradeQuery(
   }
   const limit = Math.min(opts.limit ?? 10, 20);
   try {
-    // baseTypeResolved — метаданные для вызывающего, trade2 о нём не знает.
-    const { baseTypeResolved: _meta, ...body } = payload;
+    // baseTypeResolved/_match — метаданные для вызывающего, trade2 о них не знает.
+    const { baseTypeResolved: _meta, _match: _m, ...body } = payload;
     const search = await httpJson<{ id?: string; total?: number; result?: string[]; error?: string }>(
       `https://www.pathofexile.com/api/trade2/search/poe2/${encodeURIComponent(league)}`,
       { method: 'POST', body: body as unknown as Record<string, unknown> },
