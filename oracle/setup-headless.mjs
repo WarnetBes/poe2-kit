@@ -11,9 +11,10 @@ const binDir = join(here, 'bin');
 // pinned: luapower/luajit — ветка master, поле bin/mingw64/{luajit.exe,lua51.dll}
 const BASE = 'https://github.com/luapower/luajit/raw/master/bin/mingw64';
 const FILES = {
-  // пинн (замер 11.10.2026, luapower/luajit master): смена хэша = осознанный апдейт
-  'luajit.exe': { sha256: '5343326fb0b4f79c32276f08ffcc36bd88cde23aa19962bd1e8d8b80f5d33953' },
-  'lua51.dll': { sha256: 'c7a657af5455812fb215a8888b7e3fd8fa1ba27672a3ed9021eb6004eff271ac' },
+  // пины (15.12.2026 — LuaJIT собран из git пин 2460b3f, совместим с PoB2 v0.25.0/PoE2 1.0):
+  // смена хэша = осознанный апдейт (E7, оракул переведён на v0.25.0)
+  'luajit.exe': { sha256: '4db147c54315f84bd05bd484112d27fd2f2eb22fd7e285eb95731dde7474e402' },
+  'lua51.dll': { sha256: '23d809582647cb073facd59e3c6b938f796152ea387467fffae1a7e3a45f50d4' },
 };
 const force = process.argv.includes('--force');
 

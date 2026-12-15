@@ -137,14 +137,15 @@ describe('freshness: датасеты (№245)', () => {
       datePath: ['_meta', 'fetched'],
       schemaPath: ['_meta', 'git_rev'],
     };
-    const now = Date.parse('2026-10-09T00:00:00Z');
+    const now = Date.parse('2026-12-14T00:00:00Z');
+    // fetched ПОСЛЕ патча 1.0.0 (11.12) — свежие и по возрасту, и по патчу
     const d = datasetFreshnessFromRaw(
       spec,
-      { _meta: { fetched: '2026-10-09', git_rev: 'bb52d6b368307457eb9c54bb13f1829993d390b1' } },
+      { _meta: { fetched: '2026-12-12', git_rev: 'bb52d6b368307457eb9c54bb13f1829993d390b1' } },
       now,
     );
-    expect(d.fetchedAt).toBe('2026-10-09');
-    expect(d.ageDays).toBe(0);
+    expect(d.fetchedAt).toBe('2026-12-12');
+    expect(d.ageDays).toBe(2);
     expect(d.stale).toBe(false);
     expect(d.schemaVersion).toBe('bb52d6b368307457eb9c54bb13f1829993d390b1');
   });
@@ -157,7 +158,7 @@ describe('freshness: датасеты (№245)', () => {
       update: 'auto' as const,
       datePath: ['metadata', 'extraction_date'],
     };
-    const d = datasetFreshnessFromRaw(spec, { metadata: { extraction_date: '2025-12-12' } }, Date.parse('2026-10-09T00:00:00Z'));
+    const d = datasetFreshnessFromRaw(spec, { metadata: { extraction_date: '2025-12-12' } }, Date.parse('2026-12-14T00:00:00Z'));
     expect(d.stale).toBe(true);
     expect(d.ageDays!).toBeGreaterThan(300);
   });
@@ -182,11 +183,12 @@ describe('freshness: датасеты (№245)', () => {
   });
 
   it('datasetFreshnessList читает реальные файлы data/game (Node) — maps.json от №234 на месте', () => {
-    const list = datasetFreshnessList(Date.parse('2026-10-09T00:00:00Z'));
+    const list = datasetFreshnessList(Date.parse('2026-12-14T00:00:00Z'));
     expect(list.length).toBe(FRESHNESS_DATASETS.length);
     const maps = list.find((d) => d.rel === 'maps/maps.json')!;
     expect(maps.sourceId).toBe('pob2');
-    expect(maps.fetchedAt).toBe('2026-10-09');
+    expect(maps.fetchedAt).toBe('2026-10-09'); // файл не переизвлекался под 1.0.0 → stale по патчу
+    expect(maps.stale).toBe(true); // получен ДО патча 1.0.0 (11.12)
     expect(maps.schemaVersion).toMatch(/^bb52d6b/);
     // у всех записей либо дата, либо честная note
     for (const d of list) {

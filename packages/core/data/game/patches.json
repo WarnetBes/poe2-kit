@@ -1,10 +1,12 @@
 {
   "_meta": {
-    "patch": "0.5.5e",
-    "as_of": "2026-10-09",
+    "patch": "1.0.0",
+    "as_of": "2026-12-14",
     "sources": [
       "_research/poe2_en_digest_2026-10.md (§1 хронология, maxroll.gg + poe2db.tw, проверено 09.10.2026)",
-      "_research/poe2_bugs_digest_2026-10.md (§Контекст версий, poepatchnotes.com/poe2 + pathofexile.com/forum)"
+      "_research/poe2_bugs_digest_2026-10.md (§Контекст версий, poepatchnotes.com/poe2 + pathofexile.com/forum)",
+      "PoE2 1.0.0 Full Release патчноут (полный текст от владельца, 2026-12-14)",
+      "PoB2 v0.25.0 changelog (2026-12-11) — 1.0 Updates секция, PathOfBuilding-PoE2 dev"
     ],
     "note": "Офлайн-справочник патчей PoE2 (Этап 4, №248) — data-источник knownPatchAt для freshness-логики: auto-датасеты, полученные ДО даты последнего подтверждённого патча, считаются stale. Даты — ТОЛЬКО из дайджестов ресёрча 09.10.2026; спорные/приблизительные помечены unverified=true и в knownPatchAt НЕ попадают. Никакого живого парсинга GGG-страниц: файл обновляет куратор при патче. Расхождение источников зафиксировано в note соответствующей записи (0.5.3/0.5.4)."
   },
@@ -77,6 +79,14 @@
       "date": "2026-10-06",
       "hotfix": true,
       "source": "poepatchnotes.com/poe2 (bugs-дайджест §Контекст версий; последняя на 09.10.2026); путь патчноута: fixed «some areas were particularly slow to load» от 06.10.2026"
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-11",
+      "title": "Full Release (Conquerors of Wraeclast)",
+      "league": true,
+      "major": true,
+      "source": "PoE2 1.0.0 Full Release патчноут (полный текст от владельца); PoB2 v0.25.0 changelog (1.0 Updates, 2026-12-11). Новые: 2 класса (Duelist, Shadow), 4 асцендансии, 120+ базовых типов, ~50 новых уников, ~60 переделанных, механики Decay/Opening Blows/Necrotic Poison/Corrupted Blood rework."
     }
   ]
 }

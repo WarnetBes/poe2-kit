@@ -8,11 +8,11 @@
 
 | Компонент | Значение | Где проверяется |
 |---|---|---|
-| PathOfBuilding-PoE2 (движок) | тег **v0.23.1** (`codeload .../zip/refs/tags/v0.23.1`) | CI pob-oracle + pob-headless скачивают один и тот же URL |
-| Zip SHA256 (замер 11.10.2026) | `aaa1ce761a87cfdbc3f54d145c14c6804275de5f3ef1a1d4b1524127c164c2af` (~390 МБ) | CI печатает `sha256sum`; codeload-архивы НЕ гарантируют побайтовую стабильность — сверка глазная, не гейт |
-| luajit.exe (Windows-рантайм кита) | `5343326fb0b4f79c32276f08ffcc36bd88cde23aa19962bd1e8d8b80f5d33953` | `oracle/setup-headless.mjs` — жёсткий гейт (exit 1) |
-| lua51.dll (Windows-рантайм кита) | `c7a657af5455812fb215a8888b7e3fd8fa1ba27672a3ed9021eb6004eff271ac` | там же — жёсткий гейт |
-| LuaJIT исходник | github.com/luapower/luajit, ветка master (`bin/mingw64`) — пин только по SHA бинарей, тегов у ветки нет | setup-headless при перезамере |
+| PathOfBuilding-PoE2 (движок) | тег **v0.25.0** (`codeload .../zip/refs/tags/v0.25.0`) | CI pob-oracle + pob-headless скачивают один и тот же URL |
+| Zip SHA256 (v0.25.0, 15.12.2026) | pending — сверка глазная в CI (`sha256sum` в логе pob-headless); codeload-архивы НЕ гарантируют побайтовую стабильность | CI печатает `sha256sum` |
+| luajit.exe (Windows-рантайм кита) | `4db147c54315f84bd05bd484112d27fd2f2eb22fd7e285eb95731dde7474e402` — **собран из LuaJIT-исходника пин `2460b3f`** (VS 2022, 15.12.2026), т.к. v0.25.0 требует compound-assignment `+=` (LuaJIT v2.1 бэкпорт a2ce811) | `oracle/setup-headless.mjs` — жёсткий гейт (exit 1) |
+| lua51.dll (Windows-рантайм кита) | `23d809582647cb073facd59e3c6b938f796152ea387467fffae1a7e3a45f50d4` — из той же сборки 2460b3f | там же — жёсткий гейт |
+| LuaJIT исходник | github.com/LuaJIT/LuaJIT, пин **`2460b3f`** (= пин CI-образа PoB2, гарантированно совместим с v0.25.0); прежний luajit 2.1.0-beta3 не парсит `+=` → E7-блокер закрыт пересборкой | сборка: VS 2022 Build Tools, `src\msvcbuild.bat`; бэкап прежней пары — `%TEMP%\opencode\oracle-bin-bak-v0231` |
 | Контракт хоста | **4** (см. `oracle/headless/pob_host.lua`, `HEADLESS_RUNTIME_CONTRACT`) | selftest ассертит startup-фрейм |
 
 ## Контракт 4 — что в нём
@@ -25,12 +25,11 @@
 
 ## Конвейер дрейфа TreeData/0_5→1.0 (закрытие пункта Фазы 4)
 
-Факт: в pinned v0.23.1 `treeVersionList = {0_1..0_5}` (`src/GameVersions.lua:10`),
-`latestTreeVersion = 0_5`. Дерева 1.0 в апстриме ещё нет (игровой PoE2 1.0 — релиз
-с конца 2026). Дрейф — событие будущего, не текущая работа. Когда апстрим выпустит
-1.0 (или любое изменение данных/формул), еженедельный **pob-oracle** упадёт по
-golden-сравнению — это и есть детектор. Процедура при красном pob-oracle:
-
+✅ Состояние на 15.12.2026: **дрейф ПРОИЗОШЁЛ и ОБРАБОТАН.** Оракул переведён
+на PoB2 **v0.25.0** (PoE2 1.0 Full Release — 11.12.2026), дерево **1_0**
+(`latestTreeVersion = 1_0`). Golden-эталон пересогласован: 5 сценариев (default/
+resists/pool/reduced/big_life) дают **идентичные цифры** на 0_5 (v0.23.1) и
+1_0 (v0.25.0) — математика ядра НЕ регрессировала. Процедура при будущем красном ране:
 1. Сверить `sha256sum pob2.zip` в логе CI c таблицей выше и с
    https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases —
    красный ран почти всегда = новый тег (дрейф данных), а не баг кита.
@@ -41,11 +40,14 @@ golden-сравнению — это и есть детектор. Процед�
    изменение цифр ≠ изменение семантики; скачки на порядок = смотреть changes
    апстрима, не коммитить вслепую.
 4. Прогнать `oracle/headless-selftest.mjs` на новом клоне (контракт 4, CAS).
-5. Д义词 `treeVersion` 1.0: эталонные билды кита (decoder, estimate) останутся на
-   0_5 — PoB2 сам конвертирует спеки между версиями (`PassiveSpec:Init(convert)`),
-   но live-цифры вех/д_COMPARE могут поплыть → обновить golden-эталоны диффами.
-6. Kit-датасеты (base_items и пр., репо 0.5.5) — отдельный re-extract
-   (см. docs/DATA_SOURCES_RESEARCH.md), НЕ часть этого конвейера.
+5. `treeVersion` 1.0: эталонные билды кита (decoder, estimate) PoB2 сам
+   конвертирует между версиями (`PassiveSpec:Init(convert)`); live-цифры вех
+   могли поплыть → сверять по golden-диффам.
+6. ⚠️ **LuaJIT-пин**: если апстрим PoB2 перейдёт на ещё новее синтаксис —
+   пересобрать LuaJIT из git на пине, который совпадает с его CI-образом
+   (сейчас `2460b3f`), и снова замерить SHA бинарей в setup-headless.mjs.
+7. Kit-датасеты (base_items 5921 RePoE, uniques 477, skill_gems 1853) обновлены
+   под 1.0.0 (14-15.12.2026, сессии E1–E7) — отдельная работа, НЕ часть конвейера.
 
 ## История
 

@@ -5,11 +5,11 @@ import {
 } from '../src/ailments.js';
 
 /**
- * Фикстуры — из исходников PoB2 (_research/path-of-building-poe2):
- *  - базы DoT (в секунду): Data.lua:270-275 = gameConstants/60/100:
- *      Bleed 900%/мин → 0.15/с, dur 5с (Misc.lua:87, :91);
- *      Poison 1200%/мин → 0.2/с, dur 2с (Misc.lua:89, :96);
- *      Ignite 1200%/мин → 0.2/с, dur 4с (Misc.lua:88, :97);
+ * Фикстуры — из исходников PoB2 v0.25.0 (1.0.0):
+ *  - базы DoT (в секунду): src/Data/Misc.lua:90-101:
+ *      Bleed 1800%/мин → 0.30/с, dur 8с (monster);
+ *      Poison 1200%/мин → 0.2/с, dur 4с;
+ *      Ignite 1200%/мин → 0.2/с, dur 5с;
  *    применение + кап DotDpsCap: CalcOffence.lua:5398-5405, Data.lua:269;
  *  - buildup: CalcOffence.lua:5569-5582
  *      `DamageScale / enemyPoiseThreshold × (1+inc/100) × more × 100`;
@@ -26,26 +26,27 @@ import {
  *      Data.lua:417; Misc.lua:75).
  */
 
-describe('ailments: DoT-базы (Data.lua:270-275; Misc.lua:87-97)', () => {
-  it('ignite: 20%·magnitude в секунду, длительность 4с', () => {
-    // hit 500, magnitude ×1.5 → 500×0.2×1.5 = 150/с; тотал 150×4 = 600
+describe('ailments: DoT-базы (PoB2 v0.25.0, 1.0.0)', () => {
+  it('ignite: 20%·magnitude в секунду, длительность 5с', () => {
+    // hit 500, magnitude ×1.5 → 500×0.2×1.5 = 150/с; тотал 150×5 = 750
     const r = ailmentDotDps({ hitDamage: 500, ailment: 'ignite', magnitudeMultiplier: 1.5 });
     expect(r.damagePerSecond).toBeCloseTo(150, 6);
-    expect(r.durationSeconds).toBe(4);
-    expect(r.totalDamage).toBe(600);
+    expect(r.durationSeconds).toBe(5);
+    expect(r.totalDamage).toBe(750);
   });
 
-  it('poison: 20%/с, стакается (CalcOffence.lua:5399 activeAilments)', () => {
+  it('poison: 20%/с, dur 4с, стакается', () => {
     const one = ailmentDotDps({ hitDamage: 500, ailment: 'poison' });
     expect(one.damagePerSecond).toBeCloseTo(100, 6);
+    expect(one.durationSeconds).toBe(4);
     const two = ailmentDotDps({ hitDamage: 500, ailment: 'poison', stacks: 2 });
     expect(two.damagePerSecond).toBeCloseTo(200, 6);
   });
 
-  it('bleed: 15%/с (900%/мин), длительность 5с', () => {
-    expect(AILMENT_CONSTANTS.BLEED_PERCENT_BASE).toBe(0.15);
-    expect(AILMENT_CONSTANTS.BLEED_DURATION_BASE).toBe(5);
-    expect(ailmentDotDps({ hitDamage: 1000, ailment: 'bleed' }).damagePerSecond).toBeCloseTo(150, 6);
+  it('bleed: 30%/с (1800%/мин), длительность 8с (monster)', () => {
+    expect(AILMENT_CONSTANTS.BLEED_PERCENT_BASE).toBe(0.30);
+    expect(AILMENT_CONSTANTS.BLEED_DURATION_BASE).toBe(8);
+    expect(ailmentDotDps({ hitDamage: 1000, ailment: 'bleed' }).damagePerSecond).toBeCloseTo(300, 6);
   });
 
   it('DotDpsCap = (2^31-1)/60 = 35791394 (Data.lua:269; CalcOffence.lua:5401)', () => {
@@ -59,7 +60,8 @@ describe('ailments: DoT-базы (Data.lua:270-275; Misc.lua:87-97)', () => {
       const r = ailmentDotDps({
         hitDamage: 100, ailment: 'poison', increasedRatePercent: 100, moreRateMultiplier: 2,
       });
-      expect(r.durationSeconds).toBeCloseTo(0.5, 6);
+      // base 4с / (1+1.0) / 2 = 1с
+      expect(r.durationSeconds).toBeCloseTo(1, 6);
       expect(r.damagePerSecond).toBeCloseTo(100 * 0.2 * 2 * 2, 4);
     });
 });

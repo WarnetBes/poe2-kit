@@ -2,10 +2,10 @@
  * Айлменты PoE2: DoT (Bleed/Poison/Ignite) и buildup-механики
  * (Heavy Stun, Freeze, Electrocute, Pin), шанс айлментов.
  *
- * Канон: PathOfBuilding-PoE2 (HEAD ce566ea):
- *  - Data.lua:259-267 — BleedPercentBase=0.15/5с, Poison=0.2/2с,
- *    Ignite=0.2/4с (из BleedingHitDamagePercentPerMinute и т.д., Misc.lua:87-97: 900/1200/1200),
- *    DotDpsCap = (2^31-1)/60 = 35791394;
+ * Канон: PathOfBuilding-PoE2 v0.25.0 (1.0.0):
+ *  - src/Data/Misc.lua:90-101 — BleedPercentBase=0.30/8с (monster), Poison=0.20/4с,
+ *    Ignite=0.20/5с (из BleedingHitDamagePercentPerMinute=1800 и т.д.);
+ *  - src/Modules/Data.lua:279-284 — расчёт DoT-баз из gameConstants;
  *  - CalcOffence.lua:5354-5405 — формула DoT-DPS айлмента;
  *  - CalcOffence.lua:5569-5582 — buildup: DamageScale / enemyPoiseThreshold × (1+inc) × more;
  *    DamageScale (Misc.lua:49-66): HeavyStun 0.58, Freeze 2.1, Electrocute 1.7, Pin 4.2;
@@ -21,13 +21,19 @@
  */
 
 export const AILMENT_CONSTANTS = {
-  // ── DoT-базы (Data.lua:259-267; проценты удара В СЕКУНДУ) ──
-  BLEED_PERCENT_BASE: 0.15,
-  BLEED_DURATION_BASE: 5,
-  POISON_PERCENT_BASE: 0.2,
-  POISON_DURATION_BASE: 2,
-  IGNITE_PERCENT_BASE: 0.2,
-  IGNITE_DURATION_BASE: 4,
+  // ── DoT-базы (PoB2 v0.25.0, 1.0.0: src/Data/Misc.lua:90-101) ──
+  // BleedPercentBase = BleedingHitDamagePercentPerMinute / 60 / 100 = 1800/60/100 = 0.30 (30%/с)
+  // BleedDurationBase = BaseBleedingDuration = 8 (monster; player = 5, но в ките нет разделения)
+  // PoisonPercentBase = PoisonHitDamagePercentPerMinute / 60 / 100 = 1200/60/100 = 0.20 (20%/с, не изменилось)
+  // PoisonDurationBase = BasePoisonDuration = 4 (было 2 в 0.5.x)
+  // IgnitePercentBase = IgniteHitDamagePercentPerMinute / 60 / 100 = 1200/60/100 = 0.20 (20%/с, не изменилось)
+  // IgniteDurationBase = BaseIgniteDuration = 5 (было 4 в 0.5.x)
+  BLEED_PERCENT_BASE: 0.30,
+  BLEED_DURATION_BASE: 8,
+  POISON_PERCENT_BASE: 0.20,
+  POISON_DURATION_BASE: 4,
+  IGNITE_PERCENT_BASE: 0.20,
+  IGNITE_DURATION_BASE: 5,
   DOT_DPS_CAP: 35791394,
   // ── Шанс айлмента (Misc.lua:72-74) ──
   SHOCK_CHANCE_MULTIPLIER: 25,

@@ -37,9 +37,9 @@ import {
 } from '../src/datasetDiff.js';
 
 const DAY = 86_400_000;
-const NOW = Date.parse('2026-10-09T00:00:00Z'); // as_of дайджестов
-// последняя подтверждённая дата патча в реестре: 0.5.5e = 06.10.2026
-const PATCH_055E_MS = Date.parse('2026-10-06T00:00:00Z');
+const NOW = Date.parse('2026-12-14T00:00:00Z'); // as_of 1.0.0
+// последняя подтверждённая дата патча в реестре: 1.0.0 = 11.12.2026
+const PATCH_100_MS = Date.parse('2026-12-11T00:00:00Z');
 
 const autoSpec: FreshnessSpec = {
   rel: 'x/test.json',
@@ -54,7 +54,7 @@ describe('patches: офлайн-реестр патчей (№248)', () => {
     const all = listKnownPatches();
     expect(all.length).toBeGreaterThanOrEqual(11);
     for (const p of all) {
-      expect(p.version).toMatch(/^0\.\d+/);
+      expect(p.version).toMatch(/^(0\.|[1-9]\.)\d+/);
       expect(Number.isFinite(p.dateMs)).toBe(true);
       expect(p.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
@@ -85,21 +85,21 @@ describe('patches: офлайн-реестр патчей (№248)', () => {
     const unverified = all.filter((p) => p.unverified != null).map((p) => p.version);
     expect(unverified).toContain('0.5.3');
     expect(unverified).toContain('0.5.4');
-    expect(knownPatchAtMs()).toBe(PATCH_055E_MS); // свежее unverified-дат нет
+    expect(knownPatchAtMs()).toBe(PATCH_100_MS); // свежее unverified-дат нет, latest = 1.0.0
   });
 
-  it('latestKnownPatch = 0.5.5e; мета файла самоотчитывается', () => {
+  it('latestKnownPatch = 1.0.0; мета файла самоотчитывается', () => {
     const latest = latestKnownPatch();
-    expect(latest?.version).toBe('0.5.5e');
+    expect(latest?.version).toBe('1.0.0');
     const m = knownPatchesMeta();
-    expect(m.patch).toBe('0.5.5e');
-    expect(m.asOf).toBe('2026-10-09');
-    expect(m.total).toBeGreaterThanOrEqual(11);
+    expect(m.patch).toBe('1.0.0');
+    expect(m.asOf).toBe('2026-12-14');
+    expect(m.total).toBeGreaterThanOrEqual(12);
     expect(m.unverified).toBeGreaterThanOrEqual(2);
   });
 
   it('findKnownPatch: точный матч; неизвестная версия — null', () => {
-    expect(findKnownPatch(' 0.5.5e ')?.version).toBe('0.5.5e'); // trim
+    expect(findKnownPatch(' 1.0.0 ')?.version).toBe('1.0.0'); // trim
     expect(findKnownPatch('9.9.9')).toBeNull();
   });
 
@@ -118,51 +118,48 @@ describe('patches: офлайн-реестр патчей (№248)', () => {
 
 describe('freshness: knownPatchAt из patches.json по умолчанию (№248)', () => {
   it('данные, полученные ДО известного патча — stale, даже моложе 30-дн порога', () => {
-    // fetched 2026-10-04, патч 0.5.5e 06.10 → возраст 5 дн < 30, но stale
-    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-10-04' } }, NOW);
-    expect(d.ageDays).toBe(5);
+    // fetched 2026-12-10, патч 1.0.0 11.12 → возраст 4 дн < 30, но stale
+    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-12-10' } }, NOW);
+    expect(d.ageDays).toBe(4);
     expect(d.stale).toBe(true);
     expect(d.staleReason).toContain('патча');
   });
 
   it('данные, полученные ПОСЛЕ патча — свежие (возраст в норме)', () => {
-    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-10-08' } }, NOW);
+    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-12-12' } }, NOW);
     expect(d.stale).toBe(false);
     expect(d.staleReason).toBeNull();
   });
 
   it('явный параметр ПЕРЕОПРЕДЕЛЯЕТ дефолт (свежесть на момент патча X)', () => {
-    // fetched 03.10: на момент 0.5.5 (02.09) — ПОСЛЕ патча → свежие (возраст 6 дн < 30);
-    // на дефолтном 0.5.5e (06.10) — ДО патча → stale «получены до известного патча».
-    // (даты >30 дн от NOW брать нельзя: сработает возрастной порог и завалит тест.)
-    const at055 = Date.parse('2026-09-02T00:00:00Z');
-    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-10-03' } }, NOW, at055);
+    // fetched 2026-12-10: с explicit патчем 09.12 — ПОСЛЕ → свежие (возраст 4 дн < 30);
+    // с дефолтным 1.0.0 (11.12) — ДО → stale «получены до известного патча».
+    const atDec9 = Date.parse('2026-12-09T00:00:00Z');
+    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-12-10' } }, NOW, atDec9);
     expect(d.stale).toBe(false);
-    const def = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-10-03' } }, NOW);
-    expect(def.stale).toBe(true);
+    const def = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-12-10' } }, NOW);
+    expect(def.stale).toBe(true); // до 1.0.0 (11.12)
     expect(def.staleReason).toContain('патча');
   });
 
   it('null-параметр отключает правило «старше патча» (только возрастной порог)', () => {
-    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-10-04' } }, NOW, null);
-    expect(d.stale).toBe(false); // 5 дн < 30, патч-правило выключено
+    const d = datasetFreshnessFromRaw(autoSpec, { _meta: { fetchedAt: '2026-12-10' } }, NOW, null);
+    expect(d.stale).toBe(false); // 4 дн < 30, патч-правило выключено
   });
 
   it('manual-датасеты правилом патча не затрагиваются (№245 сохранён)', () => {
     const manualSpec: FreshnessSpec = { ...autoSpec, update: 'manual' };
-    const d = datasetFreshnessFromRaw(manualSpec, { _meta: { fetchedAt: '2026-10-04' } }, NOW);
-    expect(d.stale).toBe(false); // 5 дн < 90
+    const d = datasetFreshnessFromRaw(manualSpec, { _meta: { fetchedAt: '2026-12-10' } }, NOW);
+    expect(d.stale).toBe(false); // 4 дн < 90
   });
 
-  it('datasetFreshnessList: живые датасеты изменили вердикты там, где мета старее патча', () => {
+  it('datasetFreshnessList: датасеты STALE после 1.0.0 (до патча) помечены', () => {
     const list = datasetFreshnessList(NOW);
     expect(list.length).toBe(FRESHNESS_DATASETS.length);
+    // Карты получены 2026-10-09 — ДО 1.0.0 (11.12) → stale по патчу
     const maps = list.find((x) => x.rel === 'maps/maps.json')!;
-    expect(maps.fetchedAt).toBe('2026-10-09'); // после патча 06.10 →
-    expect(maps.stale).toBe(false); // fresh и по возрасту, и по патчу
-    // support_gems (2025-12-12) остаётся stale по возрасту
-    const support = list.find((x) => x.rel === 'support_gems/support_gems.json')!;
-    expect(support.stale).toBe(true);
+    expect(maps.fetchedAt).toBe('2026-10-09');
+    expect(maps.stale).toBe(true);
   });
 });
 

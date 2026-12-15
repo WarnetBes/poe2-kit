@@ -6,6 +6,25 @@
 -- Вывод: {"name":..., "stats":{...}} — сравнивается с golden-файлом утилитой
 -- compare-golden.mjs. Порядок ключей стабилен (sorted) для детерминированного diff.
 
+-- Pure-Lua замена C-модуля lua-utf8 (ASCII-корректна; донорский приём из
+-- pob_host.lua) — v0.25.0 требует lua-utf8 в Modules/Common.lua; engine
+-- загрузится и без собранного luautf8 (паттерн Фазы 4).
+package.preload["lua-utf8"] = function()
+	local u = {}
+	for _, k in ipairs({ "find", "gmatch", "gsub", "match", "sub", "reverse",
+		"len", "char", "byte", "upper", "lower", "rep", "format" }) do
+		u[k] = string[k]
+	end
+	u.offset = function(s, n, i) return (i or 1) + (n or 0) end
+	u.next = function(s, i)
+		i = (i or 0) + 1; if i > #s then return nil end
+		return i, s:byte(i)
+	end
+	u.charpos = function(s, i) return i or 1 end
+	u.width = function() return 1 end
+	return u
+end
+
 dofile("HeadlessWrapper.lua")
 
 local function jsonEsc(s)

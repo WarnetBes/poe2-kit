@@ -60,9 +60,9 @@ workflows:
               - cd "$SOURCECRAFT_WORKSPACE"
               - apk add --no-cache curl unzip nodejs
               # стейджинг zip'ом: git-клон тяжёлых репо нестабилен (early EOF)
-              - curl -fsSL -o pob2.zip https://codeload.github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/zip/refs/tags/v0.23.1
+              - curl -fsSL -o pob2.zip https://codeload.github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/zip/refs/tags/v0.25.0
               - unzip -q pob2.zip
-              - mv PathOfBuilding-PoE2-0.23.1 pob2
+              - mv PathOfBuilding-PoE2-0.25.0 pob2
               # снимок оракула + сверка с golden (exit 1 при расхождении)
               - sh oracle/run-oracle.sh pob2/src
             artifacts:
@@ -83,8 +83,8 @@ workflows:
             script:
               - cd "$SOURCECRAFT_WORKSPACE"
               - apk add --no-cache curl unzip nodejs
-              - curl -fsSL -o pob2.zip https://codeload.github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/zip/refs/tags/v0.23.1
+              - curl -fsSL -o pob2.zip https://codeload.github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/zip/refs/tags/v0.25.0
               - sha256sum pob2.zip
               - unzip -q pob2.zip
-              - mv PathOfBuilding-PoE2-0.23.1 pob2
+              - mv PathOfBuilding-PoE2-0.25.0 pob2
               - node oracle/headless-selftest.mjs pob2/src luajit

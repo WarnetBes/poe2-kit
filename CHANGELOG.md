@@ -3,6 +3,30 @@
 Формат loosely по [Keep a Changelog](https://keepachangelog.com/).
 Версии совпадают с тегами релизов на SourceCraft.
 
+## [1.0.41] — 2026-12-15 (сессия: E7 оракул PoB2 v0.25.0 + датасеты Poe2 1.0.0 + оверлей-прайсер верифицирован)
+
+### E7 — оракул PoB2 → v0.25.0 (PoE2 1.0.0)
+- **Разблокирован оракул PoB2 v0.25.0.** Диагноз: падение на `+=` вызывал не PUC Lua, а официальный LuaJIT v2.1-бэкпорт compound-assignment (`a2ce811`, Mike Pall). PoB2 CI пинит LuaJIT `2460b3ff`; наш старый `luajit.exe` 2.1.0-beta3 (2017) — до бэкпорта.
+- Собран LuaJIT из git на пине `2460b3ff`, заменена пара `oracle/bin/{luajit.exe,lua51.dll}`; старый бэкап → `%TEMP%\opencode\oracle-bin-bak-v0231`.
+- `oracle.lua`: добавлен pure-Lua `lua-utf8` прелоад (закрывает `module 'lua-utf8' not found` в v0.25.0 Modules/Common.lua).
+- **Golden PASS:** 5 сценариев `compare-golden` идентичны v0.23.1 (математика 0_5→1_0 без регрессии, дерево `1_0` подхвачено).
+- Обновлены `oracle/setup-headless.mjs` (SHA luajit `4db147c5…` / lua51 `23d80958…`), `oracle/PINNED.md` (движок v0.25.0, LuaJIT пин 2460b3f, раздел дрейфа «обработан»), `.sourcecraft/ci.yaml` (v0.23.1→v0.25.0, 2 места).
+
+### Data — датасеты под PoE2 1.0.0
+- base_items 5921 (RePoE-канон, 23 PoB2-DNT-заглушки удалены), uniques_catalog 433→477 (+44 из poe2scout Conquerors of Wraeclast), skill_gems_v2 1853, ascendancies 27 active, patches/version/ailments до 1.0.0/rev15, repoe/mods refresh (2703, incl. новые influence-моды 1.0).
+- Тесты: 839 PASS (68 файлов) после замены base_items на RePoE-канон; build core OK.
+- trade_stats refresh не прошёл (ECONNRESET node-UA у Cloudflare) — контент не менялся, не гейт.
+
+### Overlay poe2-overlay-free → 1.0 (главный блокер закрыт)
+- `npm run vendor` → @poe2-kit/core@1.0.40 vendor (base 5921, uniques 477, skill_gems 1853, repoe hash 4f8ca4b1).
+- `store-test` + `pricing_test` ALL OK после вендоринга; **живой тест ядра:** `getUniqueByName` резолвит новые уники 1.0 — Abyssus→Goliath Greathelm, Aegis Aurora→Deified Crest Shield, Molten Tenet→Plate Belt, The Biting Gale→Full Plate; `searchUniqueNames('abyssus')`→Abyssus. Оверлей знает новые базы/уники 1.0.
+- apps/web и apps/overlay пересобраны (dist актуален); release:check OK.
+
+### Известные ограничения (не гейты прайсинга оверлея)
+- `sidor_tags_cache.json` ждёт полный RePoE text-дамп mods.json (temp `poe2_en_db` устарел 0.5; vendor-срез text не содержит) — теггер Mind/Сидор (информативный разбор в карточке).
+- Пассивное дерево 1_0 извлечено в `%TEMP%\opencode\tree_1_0_raw.json` (5422 узла, 38 кейстоунов, 506 асцендансий), но конвертер в формат кита не писался: оверлею-прайсеру дерево не нужно (0 обращений в `src/`), слепая замена рискует сломать стартовые билды/web-раскладку.
+- 52 новых уника 1.0 без RU-перевода в `items_ru.json` (RU Ctrl+C резолв новых уников с RU-клиента может не сработать).
+
 ## [1.0.40] — 2026-11-26 (сессии №758–№759: инвентаризация + рестайл оверлея + свежие датасеты)
 
 ### Changed
