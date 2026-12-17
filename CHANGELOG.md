@@ -3,6 +3,20 @@
 Формат loosely по [Keep a Changelog](https://keepachangelog.com/).
 Версии совпадают с тегами релизов на SourceCraft.
 
+## [1.0.42] — 2026-12-17 (данные из Steam-игры: repoe/mods 18697 + passive_tree 1.0.0 + RU-уники)
+
+### Data — извлечено из Steam-установки PoE2 1.0.0 (ggpk-explorer v1.17.8)
+- **`repoe/mods.json` → 18697 записей** (было 2703 без text). Полный дамп с `text` + `implicit_tags` — закрывает блокер кэша Сидоровича (теггер Mind/Сидор в карточке оверлея) и RU-резолв модов. Добавлен `_meta.fetchedAt`.
+- **`passive_tree/tree.json` → 1.0.0** (5422 узла, 38 keystones, 1326 notables, 27 ascendancy classes). Новые классы Shadow/Duelist подтверждены. Конвертер `scripts/convert_game_tree_1_0.mjs`.
+- **`items_ru.json` +52 RU-перевода** (766→818 строк): RU-имена для всех 477 уников каталога (Abyssus→Бездна, Aegis Aurora→Эгида Авроры, Molten Tenet→Литой догмат, The Biting Gale→Кусачий шквал, Byrnabas→Барнабас, +47). Источник: ggpk-explorer export-locales (ru.json, 1825 переводов).
+- Consumerize: `ruLocale.test.ts` обновлён (built 2026-12-17).
+
+### Overlay poe2-overlay-free (VoidLens)
+- Vendor core@1.0.42 (3143 файлов). portable-артефакт пересобран: `VoidLens-portable-0.1.1.zip` 67.4MB.
+
+### Тесты
+- **839 PASS** (68 файлов) — dataset/treeRoute/ruLocale/fallbackChain/sources все зелёные.
+
 ## [1.0.41] — 2026-12-15 (сессия: E7 оракул PoB2 v0.25.0 + датасеты Poe2 1.0.0 + оверлей-прайсер верифицирован)
 
 ### E7 — оракул PoB2 → v0.25.0 (PoE2 1.0.0)
