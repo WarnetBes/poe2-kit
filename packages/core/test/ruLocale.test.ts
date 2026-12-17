@@ -5,14 +5,14 @@ import { defenseForItem } from '../src/estimate.js';
 describe('ruLocale (items_ru.json, Exiled Exchange 2 MIT)', () => {
   it('датасет загружен и метаданные на месте', () => {
     const meta = ruEnLocaleMeta();
-    // Датасет (built 2026-10-08): 2287 item / 766 unique / 861 gem строк
-    // + 929 Sidekick-баз (merged 2026-10-24) = 3216 строк. В map меньше
-    // (dedup по normKey + ru===en отфильтрованы): ~3197.
+    // Датасет (built 2026-12-17): 2287 item / 818 unique / 861 gem строк
+    // + 52 новых 1.0-уника (RU из ggpk-explorer locales) + 929 Sidekick-баз (merged 2026-10-24).
+    // В map меньше (dedup по normKey + ru===en отфильтрованы).
     expect(meta.items).toBeGreaterThan(3100);
     expect(meta.uniques).toBeGreaterThan(400);
     expect(meta.gems).toBeGreaterThan(800);
     expect(meta.source).toContain('Exiled-Exchange-2');
-    expect(meta.built).toBe('2026-10-08');
+    expect(meta.built).toBe('2026-12-17');
   });
 
   it('уник: «Адская пряжка» → Infernoclasp', () => {
